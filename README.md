@@ -1,14 +1,36 @@
-# 英単語カード eitango
+# eitango — 英単語カード
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+英単語とその意味を入力すると、カード形式でめくって覚えられる単語帳サイトです。黒を基調としたゴシック体のUIで、カードはシャッフルして順番をランダムにできます。入力した単語はブラウザ（localStorage）に保存され、次に開いたときも復元されます。
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## 主な機能
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+| 機能 | 内容 |
+| --- | --- |
+| 単語の追加 | 英単語と意味を入力して追加。Enterで追加、意味欄は Shift + Enter で改行 |
+| カード表示 | タップ（または Space）で英単語と意味を表裏に切り替え。← → で前後のカードへ |
+| シャッフル | カードの順番をランダムに並べ替え |
+| 単語リスト | 一覧からカードへ移動、編集、削除（削除は取り消し可能） |
+| 発音 | ブラウザの音声合成で英単語を読み上げ |
+| 自動保存 | ブラウザに保存。初回はサンプル6語入り |
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+## 開発
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+```bash
+pnpm install
+pnpm dev:static   # 開発サーバー（http://localhost:3000）
+pnpm test         # テスト
+pnpm check        # 型チェック
+pnpm build:static # 静的ビルド → dist/public
+```
+
+スタックは React 19 / TypeScript / Vite / Tailwind CSS 4 の静的サイトです（サーバー・データベース不要）。
+
+## 構成
+
+- `client/src/lib/words.ts` — 単語データ、保存/読込、シャッフル
+- `client/src/hooks/useWordBook.ts` — 単語帳の状態管理
+- `client/src/components/Flashcard.tsx` — めくれるカード
+- `client/src/components/WordForm.tsx` / `WordList.tsx` — 追加・編集フォームと一覧
+- `client/src/pages/Home.tsx` — 画面レイアウトとキーボード操作
+
+詳細は [architecture.md](./architecture.md) と [requirements.md](./requirements.md) を参照してください。
