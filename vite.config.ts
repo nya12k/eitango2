@@ -171,6 +171,8 @@ function vitePluginPublicPlatformConfig(): Plugin {
 const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector()];
 
 export default defineConfig({
+  // GitHub Pages などサブパス配信では VITE_BASE_PATH=/eitango2/ のように指定する。
+  base: process.env.VITE_BASE_PATH || "/",
   plugins,
   resolve: {
     alias: {
