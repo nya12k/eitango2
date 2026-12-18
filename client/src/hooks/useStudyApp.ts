@@ -91,9 +91,12 @@ export function useStudyApp() {
   }, [book]);
   const deleteWord = useCallback((id: string) => {
     if (!book) return;
+    const deletingCurrent = current?.id === id;
+    const deletedIndex = deck.findIndex(word => word.id === id);
+    const nextId = deck.length > 1 && deletedIndex >= 0 ? deck[(deletedIndex + 1) % deck.length]?.id ?? null : null;
     setData(previous => ({ ...previous, books: previous.books.map(item => item.id === book.id ? { ...item, words: item.words.filter(word => word.id !== id) } : item) }));
-    setCurrentId(null);
-  }, [book]);
+    if (deletingCurrent) setCurrentId(nextId);
+  }, [book, current, deck]);
   const createBook = useCallback((name: string) => {
     const trimmed = name.trim(); if (!trimmed) return false;
     const created: WordBook = { id: createId(), name: trimmed, kind: "custom", color: BOOK_COLORS[data.books.length % BOOK_COLORS.length], words: [] };
