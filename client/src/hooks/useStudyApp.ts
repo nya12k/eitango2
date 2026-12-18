@@ -66,7 +66,8 @@ export function useStudyApp() {
   const reviewCurrent = useCallback((status: "forgotten" | "mastered") => {
     if (!book || !current) return;
     const nextWord: StudyWord = { ...current, status, reviewCount: current.reviewCount + 1, lastReviewedAt: Date.now() };
-    const nextId = deck.length > 1 ? deck[(currentIndex + 1) % deck.length]?.id ?? null : null;
+    const reviewedIndex = deck.findIndex(word => word.id === current.id);
+    const nextId = deck.length > 1 && reviewedIndex >= 0 ? deck[(reviewedIndex + 1) % deck.length]?.id ?? null : null;
     setData(previous => ({
       ...previous,
       books: previous.books.map(item => item.id === book.id ? { ...item, words: item.words.map(word => word.id === current.id ? nextWord : word) } : item),
@@ -74,7 +75,7 @@ export function useStudyApp() {
     }));
     setFlipped(false);
     setCurrentId(nextId);
-  }, [book, current, currentIndex, deck]);
+  }, [book, current, deck]);
 
   const addWord = useCallback((word: string, meaning: string) => {
     if (!book) return false;

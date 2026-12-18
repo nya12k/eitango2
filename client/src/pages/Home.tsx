@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Clock3, Edit3, Flame, Plus, Settings2, Shuffle, Sparkles, Trash2, Undo2, Volume2, X } from "lucide-react";
+import { BarChart3, BookOpen, Check, Clock3, Edit3, Flame, Plus, Settings2, Shuffle, Sparkles, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Flashcard } from "@/components/Flashcard";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,6 @@ export default function Home() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (["INPUT", "TEXTAREA"].includes(target.tagName) || !app.profile || tab !== "study") return;
-      if (event.key === "ArrowLeft") { event.preventDefault(); app.prev(); }
-      if (event.key === "ArrowRight") { event.preventDefault(); app.next(); }
       if (event.key === " " && !event.repeat) { event.preventDefault(); app.flip(); }
     };
     window.addEventListener("keydown", onKey);
@@ -94,6 +92,7 @@ function StudyView({ app, forgottenInAll, onEdit }: { app: ReturnType<typeof use
       <section aria-label="学習カード" className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <BookPicker books={app.books} activeId={app.activeBookId} onChange={app.chooseBook} />
+          <Button variant="ghost" size="icon" onClick={app.shuffle} title="出題順をシャッフル" aria-label="出題順をシャッフル" className="h-11 w-11 rounded-xl border border-white/10 bg-[#111113] text-white/55 hover:bg-white/[0.08] hover:text-white"><Shuffle className="h-4 w-4" /></Button>
           <div className="ml-auto flex rounded-xl border border-white/10 bg-[#111113] p-1">
             <ModeButton active={mode === "all"} onClick={() => app.setMode("all")} label="すべて" />
             <ModeButton active={mode === "forgotten"} onClick={() => app.setMode("forgotten")} label={`忘れた単語${forgottenInAll ? ` ${forgottenInAll}` : ""}`} />
@@ -102,9 +101,8 @@ function StudyView({ app, forgottenInAll, onEdit }: { app: ReturnType<typeof use
         {current ? <>
           <div className="mb-5 flex items-center gap-3"><div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#C6FF3D] transition-all" style={{ width: `${progress}%` }} /></div><span className="text-sm text-white/50"><b className="text-white">{currentIndex + 1}</b> / {deck.length}</span></div>
           <Flashcard word={current} flipped={flipped} onFlip={app.flip} deckSize={deck.length} />
-          <div className="mt-6 rounded-2xl border border-white/10 bg-[#111113] p-3 sm:p-4"><p className="mb-3 text-center text-xs text-white/40">判定すると自動で次のカードへ進みます</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => app.reviewCurrent("forgotten")} className="h-12 rounded-xl border-[#FF9B71]/20 bg-[#FF9B71]/[0.08] font-bold text-[#FFB08F] hover:bg-[#FF9B71]/15"><Undo2 className="mr-1.5 h-4 w-4" />まだ不安</Button><Button onClick={() => app.reviewCurrent("mastered")} className="h-12 rounded-xl bg-[#C6FF3D] font-bold text-black hover:bg-[#D4FF72]"><Check className="mr-1.5 h-4 w-4" />覚えた</Button></div></div>
-          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] gap-2"><Button variant="secondary" onClick={app.prev} className="h-10 rounded-xl bg-white/[0.05] text-sm"><ChevronLeft className="mr-1 h-4 w-4" />前へ</Button><Button variant="ghost" onClick={app.shuffle} className="h-10 rounded-xl text-sm text-white/55 hover:bg-white/[0.06] hover:text-white"><Shuffle className="mr-1.5 h-4 w-4" />シャッフル</Button><Button variant="secondary" onClick={app.next} className="h-10 rounded-xl bg-white/[0.05] text-sm">次へ<ChevronRight className="ml-1 h-4 w-4" /></Button></div>
-          <div className="mt-3 flex items-center justify-center gap-3"><Button variant="ghost" size="sm" onClick={() => speak(current.word)} className="text-white/55"><Volume2 className="mr-1 h-4 w-4" />発音</Button><p className="text-xs text-white/30"><kbd>←</kbd> <kbd>→</kbd> 移動　<kbd>Space</kbd> めくる</p></div>
+          <div className="mt-6 rounded-2xl border border-white/10 bg-[#111113] p-3 sm:p-4"><p className="mb-3 text-center text-xs text-white/40">判定すると自動で次のカードへ進みます</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => app.reviewCurrent("forgotten")} className="h-12 rounded-xl border-[#D5B3FF]/20 bg-[#D5B3FF]/[0.09] font-bold text-[#DCC2FF] hover:bg-[#D5B3FF]/15"><Undo2 className="mr-1.5 h-4 w-4" />覚えてない</Button><Button onClick={() => app.reviewCurrent("mastered")} className="h-12 rounded-xl bg-[#C6FF3D] font-bold text-black hover:bg-[#D4FF72]"><Check className="mr-1.5 h-4 w-4" />覚えた</Button></div></div>
+          <div className="mt-3 flex items-center justify-center gap-3"><Button variant="ghost" size="sm" onClick={() => speak(current.word)} className="text-white/55"><Volume2 className="mr-1 h-4 w-4" />発音</Button><p className="text-xs text-white/30"><kbd>Space</kbd> めくる　カードをタップしてもめくれます</p></div>
         </> : <EmptyStudy mode={mode} book={book} />}
       </section>
       <aside className="rounded-2xl border border-white/10 bg-[#111113] p-4 lg:sticky lg:top-5 lg:self-start"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-bold">{book?.name ?? "単語帳"}</h2><p className="mt-1 text-xs text-white/35">単語一覧・クリックで移動</p></div><span className="text-xs text-white/40">{book?.words.length ?? 0}語</span></div>{book?.words.length ? <div className="max-h-[min(62vh,620px)] space-y-1.5 overflow-y-auto pr-1">{book.words.map(word => <WordRow key={word.id} word={word} active={current?.id === word.id} onSelect={() => { app.setMode("all"); app.goTo(app.book?.words.findIndex(item => item.id === word.id) ?? 0); }} onEdit={() => onEdit(word)} />)}</div> : <p className="py-8 text-center text-sm text-white/40">単語を追加するとここに表示されます。</p>}</aside>
