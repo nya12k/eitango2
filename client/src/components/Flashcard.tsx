@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
-import type { Word } from "@/lib/words";
+import type { StudyWord } from "@/lib/study";
 
 interface FlashcardProps {
-  word: Word;
+  word: StudyWord;
   flipped: boolean;
   onFlip: () => void;
   deckSize: number;
