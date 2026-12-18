@@ -34,3 +34,14 @@ pnpm build:static # 静的ビルド → dist/public
 - `client/src/pages/Home.tsx` — 画面レイアウトとキーボード操作
 
 詳細は [architecture.md](./architecture.md) と [requirements.md](./requirements.md) を参照してください。
+
+## GitHub Pages で公開する
+
+このリポジトリには GitHub Pages 用のワークフロー（`.github/workflows/deploy-pages.yml`）が含まれています。`main` に push すると、型チェック・テスト・ビルドを実行し、`https://nya12k.github.io/eitango2/` に自動デプロイします。
+
+1. **リポジトリの公開範囲を確認する**: GitHub Free プランでは、GitHub Pages は公開（Public）リポジトリでのみ使えます。非公開のまま公開したい場合は GitHub Pro 以上が必要です。公開にする場合: Settings → General → 最下部の Danger zone → Change visibility → Public。
+2. **Pages を有効にする**: Settings → Pages → Build and deployment → Source で「GitHub Actions」を選択します。
+3. **デプロイを実行する**: Actions タブで「Deploy to GitHub Pages」を開き、Re-run jobs を押します（または main に push します）。
+4. `https://nya12k.github.io/eitango2/` にアクセスします（初回は反映まで数分かかることがあります）。
+
+サイトはリポジトリのサブパス（`/eitango2/`）で配信されるため、ワークフローはリポジトリ名から `VITE_BASE_PATH` を自動設定しています。リポジトリ名を変更した場合もそのまま追従します。入力した単語はサーバーには送られず、各ブラウザの localStorage にのみ保存されます。
