@@ -25,6 +25,8 @@ export default function Home() {
       const target = event.target as HTMLElement;
       if (["INPUT", "TEXTAREA"].includes(target.tagName) || !app.profile || tab !== "study") return;
       if (event.key === " " && !event.repeat) { event.preventDefault(); app.flip(); }
+      if (event.key === "ArrowLeft" && !event.repeat) { event.preventDefault(); app.prev(); }
+      if (event.key === "ArrowRight" && !event.repeat) { event.preventDefault(); app.next(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -102,9 +104,9 @@ function StudyView({ app, forgottenInAll, onEdit, onDelete }: { app: ReturnType<
         </div>
         {current ? <>
           <div className="mb-5 flex items-center gap-3"><div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#C6FF3D] transition-all" style={{ width: `${progress}%` }} /></div><span className="text-sm text-white/50"><b className="text-white">{currentIndex + 1}</b> / {deck.length}</span></div>
-          <Flashcard word={current} flipped={flipped} onFlip={app.flip} deckSize={deck.length} />
+          <Flashcard word={current} flipped={flipped} onFlip={app.flip} onPrevious={app.prev} onNext={app.next} deckSize={deck.length} />
           <div className="mt-6 rounded-2xl border border-white/10 bg-[#111113] p-3 sm:p-4"><p className="mb-3 text-center text-xs text-white/40">判定すると自動で次のカードへ進みます</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => app.reviewCurrent("forgotten")} className="h-12 rounded-xl border-[#D5B3FF]/20 bg-[#D5B3FF]/[0.09] font-bold text-[#DCC2FF] hover:bg-[#D5B3FF]/15"><CircleHelp className="mr-1.5 h-4 w-4" />覚えていない</Button><Button onClick={() => app.reviewCurrent("mastered")} className="h-12 rounded-xl bg-[#C6FF3D] font-bold text-black hover:bg-[#D4FF72]"><Check className="mr-1.5 h-4 w-4" />覚えた</Button></div></div>
-          <div className="mt-3 flex items-center justify-center gap-3"><Button variant="ghost" size="sm" onClick={() => speak(current.word)} className="text-white/55"><Volume2 className="mr-1 h-4 w-4" />発音</Button><p className="text-xs text-white/30"><kbd>Space</kbd> めくる　カードをタップしてもめくれます</p></div>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1"><Button variant="ghost" size="sm" onClick={() => speak(current.word)} className="text-white/55"><Volume2 className="mr-1 h-4 w-4" />発音</Button><p className="text-xs text-white/30"><kbd>←</kbd> <kbd>→</kbd> 移動　<kbd>Space</kbd> めくる　左右スワイプでも移動</p></div>
         </> : <EmptyStudy mode={mode} book={book} />}
       </section>
       <aside className="rounded-2xl border border-white/10 bg-[#111113] p-4 lg:sticky lg:top-5 lg:self-start"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-bold">{book?.name ?? "単語帳"}</h2><p className="mt-1 text-xs text-white/35">単語一覧・クリックで移動</p></div><span className="text-xs text-white/40">{book?.words.length ?? 0}語</span></div>{book?.words.length ? <div className="max-h-[min(62vh,620px)] space-y-1.5 overflow-y-auto pr-1">{book.words.map(word => <WordRow key={word.id} word={word} active={current?.id === word.id} onSelect={() => { app.setMode("all"); app.goTo(app.book?.words.findIndex(item => item.id === word.id) ?? 0); }} onEdit={() => onEdit(word)} onDelete={() => onDelete(word)} />)}</div> : <p className="py-8 text-center text-sm text-white/40">単語を追加するとここに表示されます。</p>}</aside>

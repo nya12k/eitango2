@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { StudyWord } from "@/lib/study";
 
@@ -5,11 +6,15 @@ interface FlashcardProps {
   word: StudyWord;
   flipped: boolean;
   onFlip: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
   deckSize: number;
 }
 
 /** A tap-to-flip card. Front shows the English word, back shows the meaning. */
-export function Flashcard({ word, flipped, onFlip, deckSize }: FlashcardProps) {
+export function Flashcard({ word, flipped, onFlip, onPrevious, onNext, deckSize }: FlashcardProps) {
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
   const stackCount = Math.min(deckSize - 1, 3);
   const len = word.word.length;
   const sizeKey = len > 20 ? "xlong" : len > 13 ? "long" : len > 8 ? "medium" : "short";
@@ -36,9 +41,27 @@ export function Flashcard({ word, flipped, onFlip, deckSize }: FlashcardProps) {
 
       <button
         type="button"
-        onClick={onFlip}
+        onPointerDown={event => {
+          pointerStart.current = { x: event.clientX, y: event.clientY };
+          suppressClick.current = false;
+        }}
+        onPointerUp={event => {
+          if (!pointerStart.current) return;
+          const deltaX = event.clientX - pointerStart.current.x;
+          const deltaY = event.clientY - pointerStart.current.y;
+          pointerStart.current = null;
+          if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY)) return;
+          suppressClick.current = true;
+          if (deltaX > 0) onPrevious();
+          else onNext();
+        }}
+        onPointerCancel={() => { pointerStart.current = null; }}
+        onClick={() => {
+          if (suppressClick.current) { suppressClick.current = false; return; }
+          onFlip();
+        }}
         aria-label={flipped ? "意味を表示中。タップして英単語に戻す" : "英単語を表示中。タップして意味を見る"}
-        className="card-perspective card-enter relative z-10 block h-full w-full text-left focus-visible:outline-none"
+        className="card-perspective card-enter relative z-10 block h-full w-full touch-pan-y text-left focus-visible:outline-none"
         key={word.id}
       >
         <div className={cn("card-inner", flipped && "is-flipped")}>
