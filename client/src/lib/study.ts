@@ -1,5 +1,5 @@
 import { cleanText, createId, shuffleDistinct } from "@/lib/words";
-import { EIKEN_SETS } from "@/data/eiken";
+import { EIKEN_EXPANSION_SETS, EIKEN_SETS } from "@/data/eiken";
 
 export type WordStatus = "new" | "forgotten" | "mastered";
 export type BookKind = "custom" | "eiken";
@@ -74,6 +74,22 @@ function makeEikenBooks(): WordBook[] {
   return Object.keys(EIKEN_SETS).map((name, i) => makeBook(name, EIKEN_SETS[name], "eiken", i + 1));
 }
 
+function mergeEikenExpansions(books: WordBook[]): WordBook[] {
+  const defaults = makeEikenBooks();
+  const merged = books.map(book => {
+    if (book.kind !== "eiken") return book;
+    const additions = EIKEN_EXPANSION_SETS[book.name] || [];
+    if (!additions.length) return book;
+    const existing = new Set(book.words.map(word => word.word));
+    const newWords = additions
+      .filter(([word]) => !existing.has(word))
+      .map(([word, meaning], i) => toStudyWord({ word, meaning }, book.words.length + i));
+    return newWords.length ? { ...book, words: [...book.words, ...newWords] } : book;
+  });
+  const names = new Set(merged.filter(book => book.kind === "eiken").map(book => book.name));
+  return [...merged, ...defaults.filter(book => !names.has(book.name))];
+}
+
 export function createDefaultData(): StudyAppData {
   const legacy = loadLegacyWords();
   const customPairs: Array<[string, string]> = legacy.length
@@ -134,7 +150,7 @@ export function loadAppData(): StudyAppData {
       return {
         version: 3,
         profile: parsed.profile && typeof parsed.profile.name === "string" ? parsed.profile : null,
-        books: parsed.books.filter(isBook).map(normalizeBook),
+        books: mergeEikenExpansions(parsed.books.filter(isBook).map(normalizeBook)),
         stats: { totalStudySeconds: 0, totalReviewed: 0, sessions: 0, ...parsed.stats },
       };
     }
