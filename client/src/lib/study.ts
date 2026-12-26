@@ -90,6 +90,41 @@ function mergeEikenExpansions(books: WordBook[]): WordBook[] {
   return [...merged, ...defaults.filter(book => !names.has(book.name))];
 }
 
+type PersistedEikenBook = WordBook & { deletedWords?: string[] };
+
+function compactBook(book: WordBook): PersistedEikenBook {
+  if (book.kind !== "eiken") return book;
+  const baseline = new Map((EIKEN_SETS[book.name] || []).map(([word, meaning]) => [word, meaning]));
+  const deletedWords = [...baseline.keys()].filter(word => !book.words.some(item => item.word === word));
+  const words = book.words.filter(item => {
+    const baselineMeaning = baseline.get(item.word);
+    return baselineMeaning === undefined
+      || baselineMeaning !== item.meaning
+      || item.status !== "new"
+      || item.reviewCount !== 0
+      || Boolean(item.lastReviewedAt);
+  });
+  return { ...book, words, ...(deletedWords.length ? { deletedWords } : {}) };
+}
+
+function restoreEikenBook(book: PersistedEikenBook, colorIndex: number): WordBook {
+  // Data written before compact persistence contains the complete word list.
+  if (!Array.isArray(book.deletedWords)) return book;
+  const baseline = makeBook(book.name, EIKEN_SETS[book.name] || [], "eiken", colorIndex);
+  const deleted = new Set(book.deletedWords);
+  const overrides = new Map(book.words.map(word => [word.word, word]));
+  const words = baseline.words
+    .filter(word => !deleted.has(word.word))
+    .map(word => overrides.get(word.word) || word);
+  const baselineWords = new Set(baseline.words.map(word => word.word));
+  const additions = book.words.filter(word => !baselineWords.has(word.word));
+  return { ...baseline, id: book.id, name: book.name, color: book.color, words: [...words, ...additions] };
+}
+
+function compactData(data: StudyAppData): StudyAppData {
+  return { ...data, books: data.books.map(compactBook) };
+}
+
 export function createDefaultData(): StudyAppData {
   const legacy = loadLegacyWords();
   const customPairs: Array<[string, string]> = legacy.length
@@ -150,7 +185,7 @@ export function loadAppData(): StudyAppData {
       return {
         version: 3,
         profile: parsed.profile && typeof parsed.profile.name === "string" ? parsed.profile : null,
-        books: mergeEikenExpansions(parsed.books.filter(isBook).map(normalizeBook)),
+        books: mergeEikenExpansions(parsed.books.filter(isBook).map(normalizeBook).map((book, i) => book.kind === "eiken" ? restoreEikenBook(book as PersistedEikenBook, i + 1) : book)),
         stats: { totalStudySeconds: 0, totalReviewed: 0, sessions: 0, ...parsed.stats },
       };
     }
@@ -160,7 +195,7 @@ export function loadAppData(): StudyAppData {
 }
 
 export function saveAppData(data: StudyAppData): void {
-  try { storage()?.setItem(APP_STORAGE_KEY, JSON.stringify(data)); } catch { /* private mode/full storage */ }
+  try { storage()?.setItem(APP_STORAGE_KEY, JSON.stringify(compactData(data))); } catch { /* private mode/full storage */ }
 }
 
 export function newWord(word: string, meaning: string): StudyWord | null {
