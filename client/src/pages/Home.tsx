@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { BarChart3, BookOpen, Check, CircleHelp, Clock3, Edit3, Flame, MousePointer2, Plus, Settings2, Shuffle, Sparkles, Trash2, Volume2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { BarChart3, BookOpen, Check, CircleHelp, Clock3, Edit3, Flame, Plus, Settings2, Shuffle, Sparkles, Trash2, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Flashcard } from "@/components/Flashcard";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,7 @@ export default function Home() {
           </div>
         </header>
 
-        <nav className="mb-7 flex max-w-md gap-1 rounded-2xl border border-white/10 bg-[#111113] p-1" aria-label="メインメニュー">
+        <nav data-tour="main-nav" className="mb-7 flex max-w-md gap-1 rounded-2xl border border-white/10 bg-[#111113] p-1" aria-label="メインメニュー">
           <NavButton active={tab === "study"} onClick={() => setTab("study")} icon={<Sparkles />} label="学習" />
           <NavButton active={tab === "books"} onClick={() => setTab("books")} icon={<BookOpen />} label="単語帳" badge={app.books.length} />
           <NavButton active={tab === "stats"} onClick={() => setTab("stats")} icon={<BarChart3 />} label="記録" />
@@ -118,15 +118,15 @@ function StudyView({ app, forgottenInAll, onEdit, onDelete }: { app: ReturnType<
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <BookPicker books={app.books} activeId={app.activeBookId} onChange={app.chooseBook} />
           <Button variant="ghost" size="icon" onClick={app.shuffle} title="出題順をシャッフル" aria-label="出題順をシャッフル" className="h-11 w-11 rounded-xl border border-white/10 bg-[#111113] text-white/55 hover:bg-white/[0.08] hover:text-white"><Shuffle className="h-4 w-4" /></Button>
-          <div className="ml-auto flex rounded-xl border border-white/10 bg-[#111113] p-1">
+          <div data-tour="review-mode" className="ml-auto flex rounded-xl border border-white/10 bg-[#111113] p-1">
             <ModeButton active={mode === "all"} onClick={() => app.setMode("all")} label="すべて" />
             <ModeButton active={mode === "forgotten"} onClick={() => app.setMode("forgotten")} label={`覚えていない${forgottenInAll ? ` ${forgottenInAll}` : ""}`} />
           </div>
         </div>
         {current ? <>
           <div className="mb-5 flex items-center gap-3"><div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#C6FF3D] transition-all" style={{ width: `${progress}%` }} /></div><span className="text-sm text-white/50"><b className="text-white">{currentIndex + 1}</b> / {deck.length}</span></div>
-          <Flashcard word={current} flipped={flipped} onFlip={app.flip} onPrevious={app.prev} onNext={app.next} deckSize={deck.length} />
-          <div className="mt-6 rounded-2xl border border-white/10 bg-[#111113] p-3 sm:p-4"><p className="mb-3 text-center text-xs text-white/40">判定すると自動で次のカードへ進みます</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => app.reviewCurrent("forgotten")} className="h-12 rounded-xl border-[#D5B3FF]/20 bg-[#D5B3FF]/[0.09] font-bold text-[#DCC2FF] hover:bg-[#D5B3FF]/15"><CircleHelp className="mr-1.5 h-4 w-4" />覚えていない</Button><Button onClick={() => app.reviewCurrent("mastered")} className="h-12 rounded-xl bg-[#C6FF3D] font-bold text-black hover:bg-[#D4FF72]"><Check className="mr-1.5 h-4 w-4" />覚えた</Button></div></div>
+          <div data-tour="flashcard"><Flashcard word={current} flipped={flipped} onFlip={app.flip} onPrevious={app.prev} onNext={app.next} deckSize={deck.length} /></div>
+          <div data-tour="verdict" className="mt-6 rounded-2xl border border-white/10 bg-[#111113] p-3 sm:p-4"><p className="mb-3 text-center text-xs text-white/40">判定すると自動で次のカードへ進みます</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => app.reviewCurrent("forgotten")} className="h-12 rounded-xl border-[#D5B3FF]/20 bg-[#D5B3FF]/[0.09] font-bold text-[#DCC2FF] hover:bg-[#D5B3FF]/15"><CircleHelp className="mr-1.5 h-4 w-4" />覚えていない</Button><Button onClick={() => app.reviewCurrent("mastered")} className="h-12 rounded-xl bg-[#C6FF3D] font-bold text-black hover:bg-[#D4FF72]"><Check className="mr-1.5 h-4 w-4" />覚えた</Button></div></div>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1"><Button variant="ghost" size="sm" onClick={() => speak(current.word)} className="text-white/55"><Volume2 className="mr-1 h-4 w-4" />発音</Button><p className="text-xs text-white/30"><kbd>←</kbd> <kbd>→</kbd> 移動　<kbd>Space</kbd> めくる　左右スワイプでも移動</p></div>
         </> : <EmptyStudy mode={mode} book={book} />}
       </section>
@@ -158,33 +158,38 @@ function BookCard({ book, active, onSelect, onDelete }: { book: WordBook; active
 function EmptyStudy({ mode, book }: { mode: "all" | "forgotten"; book: WordBook | null }) { return <div className="flex aspect-[16/10] flex-col items-center justify-center rounded-3xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"><div className="mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-[#C6FF3D]/10 text-[#C6FF3D]"><Check className="h-7 w-7" /></div><p className="text-lg font-bold">{mode === "forgotten" ? "覚えていない単語はありません" : `${book?.name ?? "単語帳"}は空です`}</p><p className="mt-2 max-w-sm text-sm text-white/45">{mode === "forgotten" ? "学習中に「覚えていない」と判定した単語がここに集まります。" : "下のフォームから最初の単語を追加しましょう。"}</p></div>; }
 function BookCreator({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string) => void }) { const [name, setName] = useState(""); return <Overlay title="新しい単語帳" onClose={onClose}><p className="mb-4 text-sm text-white/50">目的やテーマごとに単語帳を作れます。</p><Input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === "Enter" && name.trim() && onCreate(name)} placeholder="例）TOEIC Part 5" className="h-12 border-white/10 bg-black/40" /><Button disabled={!name.trim()} onClick={() => onCreate(name)} className="mt-4 h-11 w-full rounded-xl font-bold">作成する</Button></Overlay>; }
 const TUTORIAL_STEPS = [
-  { eyebrow: "STEP 1", title: "カードをタップして意味を見る", description: "中央のカードをタップすると、英単語と日本語の意味を切り替えられます。まずは思い出せるか考えてから答えを確認しましょう。", icon: <BookOpen className="h-6 w-6" /> },
-  { eyebrow: "STEP 2", title: "覚えたかどうかを判定", description: "「覚えた」か「覚えていない」を押すと、判定を記録して自動で次のカードへ進みます。手動で次へ押す必要はありません。", icon: <Check className="h-6 w-6" /> },
-  { eyebrow: "STEP 3", title: "不安な単語だけ復習", description: "上部の「覚えていない」モードを選ぶと、不安な単語だけを繰り返し学習できます。覚えたら通常モードへ戻せます。", icon: <CircleHelp className="h-6 w-6" /> },
-  { eyebrow: "STEP 4", title: "単語帳と記録を活用", description: "「単語帳」では目的別セットを選び、単語を追加・編集できます。「記録」では学習時間や判定数を確認できます。", icon: <BarChart3 className="h-6 w-6" /> },
+  { target: "flashcard", eyebrow: "STEP 1 / 4", title: "まずはカードをタップ", description: "画面中央の白いカードをタップして、英単語の意味を確認します。実際のカードを押すと次の案内へ進みます。", icon: <BookOpen className="h-5 w-5" /> },
+  { target: "verdict", eyebrow: "STEP 2 / 4", title: "答えを判定しましょう", description: "カードの下にある2つのボタンから、自分の状態に合う方を押します。判定は記録され、そのまま次のカードへ進みます。", icon: <Check className="h-5 w-5" /> },
+  { target: "review-mode", eyebrow: "STEP 3 / 4", title: "苦手な単語だけを復習", description: "カード上部の「覚えていない」を押すと、不安な単語だけに絞れます。もう一度押して「すべて」に戻せます。", icon: <CircleHelp className="h-5 w-5" /> },
+  { target: "main-nav", eyebrow: "STEP 4 / 4", title: "目的の画面へ移動", description: "上部の「学習」「単語帳」「記録」から、やりたいことを選べます。このメニューを押すとツアーが終わります。", icon: <BarChart3 className="h-5 w-5" /> },
 ];
 
 function Tutorial({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const current = TUTORIAL_STEPS[step];
-  const last = step === TUTORIAL_STEPS.length - 1;
-  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
-    <div className="w-full max-w-lg rounded-3xl border border-[#C6FF3D]/20 bg-[#161618] p-6 shadow-2xl sm:p-8">
-      <div className="mb-7 flex items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-[0.2em] text-[#C6FF3D]">はじめての方へ</p><h2 id="tutorial-title" className="mt-2 text-2xl font-black">eitangoの使い方</h2></div><button type="button" onClick={onClose} className="rounded-lg p-1 text-white/40 hover:bg-white/10 hover:text-white" aria-label="チュートリアルを閉じる"><X className="h-5 w-5" /></button></div>
-      <div className="mb-6 flex gap-1.5" aria-label={`${step + 1} / ${TUTORIAL_STEPS.length}`}>{TUTORIAL_STEPS.map((_, index) => <span key={index} className={cn("h-1.5 flex-1 rounded-full", index <= step ? "bg-[#C6FF3D]" : "bg-white/10")} />)}</div>
-      <div className="mb-4 rounded-2xl border border-[#C6FF3D]/20 bg-black/30 p-4"><TutorialDemo step={step} /></div>
-      <div className="mb-7 rounded-2xl border border-white/10 bg-white/[0.03] p-5"><div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#C6FF3D]/10 text-[#C6FF3D]">{current.icon}</div><p className="text-xs font-bold tracking-[0.16em] text-white/35">{current.eyebrow}</p><h3 className="mt-2 text-xl font-black">{current.title}</h3><p className="mt-3 text-sm leading-7 text-white/55">{current.description}</p></div>
-      <div className="flex items-center justify-between gap-3"><button type="button" onClick={onClose} className="text-sm font-bold text-white/40 hover:text-white">あとで見る</button><div className="flex gap-2">{step > 0 && <Button variant="secondary" onClick={() => setStep(value => value - 1)} className="rounded-xl">戻る</Button>}<Button onClick={() => last ? onClose() : setStep(value => value + 1)} className="rounded-xl font-bold">{last ? "学習を始める" : "次へ"}</Button></div></div>
-    </div>
+  const advance = () => step === TUTORIAL_STEPS.length - 1 ? onClose() : setStep(value => value + 1);
+  useLayoutEffect(() => {
+    const target = document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`);
+    if (!target) return;
+    const update = () => setTargetRect(target.getBoundingClientRect());
+    const originalPosition = target.style.position;
+    const originalZIndex = target.style.zIndex;
+    target.style.position = "relative";
+    target.style.zIndex = "70";
+    update();
+    target.addEventListener("click", advance);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => { target.style.position = originalPosition; target.style.zIndex = originalZIndex; target.removeEventListener("click", advance); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
+  }, [current.target, step]);
+  const popoverTop = targetRect && targetRect.bottom + 14 < window.innerHeight - 190 ? targetRect.bottom + 14 : (targetRect?.top ?? 160) - 190;
+  const popoverLeft = Math.min(Math.max(targetRect?.left ?? 16, 16), Math.max(16, window.innerWidth - 336));
+  return <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div className="pointer-events-none absolute inset-0 bg-black/65 backdrop-blur-[1px]" />
+    {targetRect && <div className="pointer-events-none fixed rounded-2xl border-2 border-[#C6FF3D] shadow-[0_0_0_9999px_rgba(0,0,0,0.62),0_0_28px_rgba(198,255,61,0.35)]" style={{ top: targetRect.top - 6, left: targetRect.left - 6, width: targetRect.width + 12, height: targetRect.height + 12 }} />}
+    {targetRect && <div className="fixed z-[80] w-[min(320px,calc(100vw-32px))] rounded-2xl border border-[#C6FF3D]/35 bg-[#17191A] p-4 shadow-2xl" style={{ top: popoverTop, left: popoverLeft }}><div className="mb-3 flex items-start justify-between gap-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#C6FF3D]/12 text-[#C6FF3D]">{current.icon}</span><div><p className="text-[10px] font-black tracking-[0.16em] text-[#C6FF3D]">{current.eyebrow}</p><h2 id="tutorial-title" className="mt-0.5 text-base font-black">{current.title}</h2></div></div><button type="button" onClick={onClose} className="rounded-lg p-1 text-white/35 hover:bg-white/10 hover:text-white" aria-label="チュートリアルを閉じる"><X className="h-4 w-4" /></button></div><p className="text-sm leading-6 text-white/60">{current.description}</p><div className="mt-4 flex items-center justify-between gap-2"><button type="button" onClick={onClose} className="text-xs font-bold text-white/35 hover:text-white">あとで見る</button><div className="flex gap-2">{step > 0 && <Button variant="secondary" size="sm" onClick={() => setStep(value => value - 1)} className="rounded-lg">戻る</Button>}<Button size="sm" onClick={advance} className="rounded-lg font-bold">{step === TUTORIAL_STEPS.length - 1 ? "完了" : "次へ"}</Button></div></div></div>}
   </div>;
-}
-
-function TutorialDemo({ step }: { step: number }) {
-  const pointer = (number: string, label: string) => <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6FF3D]/50 bg-[#17191A] px-2 py-1 text-[10px] font-bold text-white shadow-lg"><span className="grid h-4 w-4 place-items-center rounded-full bg-[#C6FF3D] text-[9px] font-black text-black">{number}</span><MousePointer2 className="h-3 w-3 text-[#C6FF3D]" />{label}</span>;
-  if (step === 0) return <div className="text-center"><p className="mb-2 text-[10px] font-bold tracking-wider text-white/35">カードをめくる</p><div className="relative mx-auto max-w-xs rounded-xl bg-white p-5 text-left text-black shadow-lg"><p className="text-[9px] tracking-[0.2em] text-black/40">ENGLISH</p><p className="mt-5 text-2xl font-black">serendipity</p><p className="mt-5 text-[10px] text-black/45">タップして意味を見る</p><span className="absolute -right-2 -top-3 rotate-3">{pointer("01", "カードをめくる")}</span></div></div>;
-  if (step === 1) return <div><p className="mb-2 text-center text-[10px] font-bold tracking-wider text-white/35">答えたあとに記録</p><div className="relative mx-auto grid max-w-xs grid-cols-2 gap-2"><div className="rounded-xl border border-[#D5B3FF]/30 bg-[#D5B3FF]/10 px-2 py-3 text-center text-xs font-bold text-[#DCC2FF]">覚えていない</div><div className="rounded-xl bg-[#C6FF3D] px-2 py-3 text-center text-xs font-bold text-black">覚えた</div><span className="absolute -right-2 -top-4">{pointer("02", "判定を記録")}</span></div></div>;
-  if (step === 2) return <div><p className="mb-2 text-center text-[10px] font-bold tracking-wider text-white/35">復習する単語を絞り込む</p><div className="relative mx-auto flex max-w-xs rounded-xl border border-white/10 bg-[#111113] p-1"><span className="flex-1 rounded-lg bg-white px-2 py-2 text-center text-xs font-bold text-black">すべて</span><span className="flex-1 rounded-lg px-2 py-2 text-center text-xs font-bold text-white/60">覚えていない</span><span className="absolute -right-2 -top-4">{pointer("03", "復習モード")}</span></div></div>;
-  return <div><p className="mb-2 text-center text-[10px] font-bold tracking-wider text-white/35">見たい画面へ移動</p><div className="relative mx-auto flex max-w-xs gap-1 rounded-xl border border-white/10 bg-[#111113] p-1"><span className="flex-1 rounded-lg bg-white px-2 py-2 text-center text-xs font-bold text-black">学習</span><span className="flex-1 rounded-lg px-2 py-2 text-center text-xs font-bold text-white/60">単語帳</span><span className="flex-1 rounded-lg px-2 py-2 text-center text-xs font-bold text-white/60">記録</span><span className="absolute -right-2 -top-4">{pointer("04", "画面を切り替える")}</span></div></div>;
 }
 
 function ProfileEditor({ profile, onClose, onSave }: { profile: { name: string; goal: string }; onClose: () => void; onSave: (profile: { name: string; goal: string }) => void }) { const [name, setName] = useState(profile.name); const [goal, setGoal] = useState(profile.goal); return <Overlay title="プロフィール" onClose={onClose}><Input value={name} onChange={e => setName(e.target.value)} placeholder="呼び名" className="mb-3 h-11 border-white/10 bg-black/40" /><Textarea value={goal} onChange={e => setGoal(e.target.value)} rows={3} placeholder="学習の目標" className="resize-none border-white/10 bg-black/40" /><Button onClick={() => onSave({ name, goal })} className="mt-4 h-11 w-full rounded-xl font-bold">保存する</Button></Overlay>; }
