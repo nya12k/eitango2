@@ -9,6 +9,16 @@ import { formatStudyTime, useStudyApp } from "@/hooks/useStudyApp";
 import type { StudyWord, WordBook } from "@/lib/study";
 import { cn } from "@/lib/utils";
 
+const TUTORIAL_DISMISSED_KEY = "eitango.tutorial.dismissed.v1";
+
+function tutorialWasDismissed() {
+  try { return window.localStorage.getItem(TUTORIAL_DISMISSED_KEY) === "1"; } catch { return false; }
+}
+
+function markTutorialDismissed() {
+  try { window.localStorage.setItem(TUTORIAL_DISMISSED_KEY, "1"); } catch { /* private mode */ }
+}
+
 export default function Home() {
   const app = useStudyApp();
   const [tab, setTab] = useState<"study" | "books" | "stats">("study");
@@ -19,6 +29,11 @@ export default function Home() {
   const [confirmDelete, setConfirmDelete] = useState<WordBook | null>(null);
   const [newWord, setNewWord] = useState("");
   const [newMeaning, setNewMeaning] = useState("");
+  const [showTutorial, setShowTutorial] = useState(false);
+
+  useEffect(() => {
+    if (app.profile && !tutorialWasDismissed()) setShowTutorial(true);
+  }, [app.profile]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -48,9 +63,14 @@ export default function Home() {
             <span className="text-2xl font-black tracking-tight">eitango</span><span className="h-1.5 w-1.5 translate-y-[-2px] rounded-full bg-[#C6FF3D]" />
             <span className="hidden text-sm text-white/40 sm:inline">{app.profile.name}さんの単語帳</span>
           </button>
-          <button type="button" onClick={() => setShowProfile(true)} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm hover:bg-white/[0.08]">
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-[#C6FF3D] text-xs font-black text-black">{app.profile.name.slice(0, 1)}</span>{app.profile.name}
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setShowTutorial(true)} className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm text-white/65 hover:bg-white/[0.08] hover:text-white" aria-label="使い方を開く">
+              <CircleHelp className="h-4 w-4" /><span className="hidden sm:inline">使い方</span>
+            </button>
+            <button type="button" onClick={() => setShowProfile(true)} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm hover:bg-white/[0.08]">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-[#C6FF3D] text-xs font-black text-black">{app.profile.name.slice(0, 1)}</span>{app.profile.name}
+            </button>
+          </div>
         </header>
 
         <nav className="mb-7 flex max-w-md gap-1 rounded-2xl border border-white/10 bg-[#111113] p-1" aria-label="メインメニュー">
@@ -81,6 +101,7 @@ export default function Home() {
 
       {showBookCreator && <BookCreator onClose={() => setShowBookCreator(false)} onCreate={name => { app.createBook(name); setShowBookCreator(false); toast.success("単語帳を作成しました"); }} />}
       {showProfile && <ProfileEditor profile={app.profile} onClose={() => setShowProfile(false)} onSave={profile => { app.updateProfile(profile); setShowProfile(false); toast.success("プロフィールを更新しました"); }} />}
+      {showTutorial && <Tutorial onClose={() => { markTutorialDismissed(); setShowTutorial(false); }} />}
       {confirmDelete && <ConfirmDelete book={confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={() => { app.deleteBook(confirmDelete.id); setConfirmDelete(null); toast("単語帳を削除しました"); }} />}
       {editing && <WordEditor word={editing} onClose={() => setEditing(null)} onSave={(word, meaning) => { app.updateWord(editing.id, word, meaning); setEditing(null); toast.success("単語を更新しました"); }} />}
       {confirmDeleteWord && <ConfirmDeleteWord word={confirmDeleteWord} onClose={() => setConfirmDeleteWord(null)} onConfirm={() => { app.deleteWord(confirmDeleteWord.id); setConfirmDeleteWord(null); toast("単語を削除しました"); }} />}
@@ -136,6 +157,27 @@ function WordRow({ word, active, onSelect, onEdit, onDelete }: { word: StudyWord
 function BookCard({ book, active, onSelect, onDelete }: { book: WordBook; active: boolean; onSelect: () => void; onDelete: () => void }) { const forgotten = book.words.filter(word => word.status === "forgotten").length; return <div className={cn("rounded-2xl border bg-[#111113] p-5 transition-colors", active ? "border-[#C6FF3D]/50" : "border-white/10 hover:border-white/20")}><button type="button" onClick={onSelect} className="w-full text-left"><div className="mb-5 flex items-center justify-between"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: book.color }} /><span className="text-xs text-white/35">{book.kind === "eiken" ? "英検セット" : "自分で作成"}</span></div><h2 className="text-xl font-black">{book.name}</h2><p className="mt-1 text-sm text-white/45">{book.words.length}語 {forgotten > 0 && `・復習 ${forgotten}語`}</p></button>{book.kind === "custom" && <button type="button" onClick={onDelete} className="mt-5 text-xs text-white/30 hover:text-[#ff7a7a]"><Trash2 className="mr-1 inline h-3.5 w-3.5" />削除</button>}</div>; }
 function EmptyStudy({ mode, book }: { mode: "all" | "forgotten"; book: WordBook | null }) { return <div className="flex aspect-[16/10] flex-col items-center justify-center rounded-3xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"><div className="mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-[#C6FF3D]/10 text-[#C6FF3D]"><Check className="h-7 w-7" /></div><p className="text-lg font-bold">{mode === "forgotten" ? "覚えていない単語はありません" : `${book?.name ?? "単語帳"}は空です`}</p><p className="mt-2 max-w-sm text-sm text-white/45">{mode === "forgotten" ? "学習中に「覚えていない」と判定した単語がここに集まります。" : "下のフォームから最初の単語を追加しましょう。"}</p></div>; }
 function BookCreator({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string) => void }) { const [name, setName] = useState(""); return <Overlay title="新しい単語帳" onClose={onClose}><p className="mb-4 text-sm text-white/50">目的やテーマごとに単語帳を作れます。</p><Input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === "Enter" && name.trim() && onCreate(name)} placeholder="例）TOEIC Part 5" className="h-12 border-white/10 bg-black/40" /><Button disabled={!name.trim()} onClick={() => onCreate(name)} className="mt-4 h-11 w-full rounded-xl font-bold">作成する</Button></Overlay>; }
+const TUTORIAL_STEPS = [
+  { eyebrow: "STEP 1", title: "カードをタップして意味を見る", description: "中央のカードをタップすると、英単語と日本語の意味を切り替えられます。まずは思い出せるか考えてから答えを確認しましょう。", icon: <BookOpen className="h-6 w-6" /> },
+  { eyebrow: "STEP 2", title: "覚えたかどうかを判定", description: "「覚えた」か「覚えていない」を押すと、判定を記録して自動で次のカードへ進みます。手動で次へ押す必要はありません。", icon: <Check className="h-6 w-6" /> },
+  { eyebrow: "STEP 3", title: "不安な単語だけ復習", description: "上部の「覚えていない」モードを選ぶと、不安な単語だけを繰り返し学習できます。覚えたら通常モードへ戻せます。", icon: <CircleHelp className="h-6 w-6" /> },
+  { eyebrow: "STEP 4", title: "単語帳と記録を活用", description: "「単語帳」では目的別セットを選び、単語を追加・編集できます。「記録」では学習時間や判定数を確認できます。", icon: <BarChart3 className="h-6 w-6" /> },
+];
+
+function Tutorial({ onClose }: { onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const current = TUTORIAL_STEPS[step];
+  const last = step === TUTORIAL_STEPS.length - 1;
+  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div className="w-full max-w-lg rounded-3xl border border-[#C6FF3D]/20 bg-[#161618] p-6 shadow-2xl sm:p-8">
+      <div className="mb-7 flex items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-[0.2em] text-[#C6FF3D]">はじめての方へ</p><h2 id="tutorial-title" className="mt-2 text-2xl font-black">eitangoの使い方</h2></div><button type="button" onClick={onClose} className="rounded-lg p-1 text-white/40 hover:bg-white/10 hover:text-white" aria-label="チュートリアルを閉じる"><X className="h-5 w-5" /></button></div>
+      <div className="mb-6 flex gap-1.5" aria-label={`${step + 1} / ${TUTORIAL_STEPS.length}`}>{TUTORIAL_STEPS.map((_, index) => <span key={index} className={cn("h-1.5 flex-1 rounded-full", index <= step ? "bg-[#C6FF3D]" : "bg-white/10")} />)}</div>
+      <div className="mb-7 rounded-2xl border border-white/10 bg-white/[0.03] p-5"><div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#C6FF3D]/10 text-[#C6FF3D]">{current.icon}</div><p className="text-xs font-bold tracking-[0.16em] text-white/35">{current.eyebrow}</p><h3 className="mt-2 text-xl font-black">{current.title}</h3><p className="mt-3 text-sm leading-7 text-white/55">{current.description}</p></div>
+      <div className="flex items-center justify-between gap-3"><button type="button" onClick={onClose} className="text-sm font-bold text-white/40 hover:text-white">あとで見る</button><div className="flex gap-2">{step > 0 && <Button variant="secondary" onClick={() => setStep(value => value - 1)} className="rounded-xl">戻る</Button>}<Button onClick={() => last ? onClose() : setStep(value => value + 1)} className="rounded-xl font-bold">{last ? "学習を始める" : "次へ"}</Button></div></div>
+    </div>
+  </div>;
+}
+
 function ProfileEditor({ profile, onClose, onSave }: { profile: { name: string; goal: string }; onClose: () => void; onSave: (profile: { name: string; goal: string }) => void }) { const [name, setName] = useState(profile.name); const [goal, setGoal] = useState(profile.goal); return <Overlay title="プロフィール" onClose={onClose}><Input value={name} onChange={e => setName(e.target.value)} placeholder="呼び名" className="mb-3 h-11 border-white/10 bg-black/40" /><Textarea value={goal} onChange={e => setGoal(e.target.value)} rows={3} placeholder="学習の目標" className="resize-none border-white/10 bg-black/40" /><Button onClick={() => onSave({ name, goal })} className="mt-4 h-11 w-full rounded-xl font-bold">保存する</Button></Overlay>; }
 function WordEditor({ word, onClose, onSave }: { word: StudyWord; onClose: () => void; onSave: (word: string, meaning: string) => void }) { const [value, setValue] = useState(word.word); const [meaning, setMeaning] = useState(word.meaning); return <Overlay title="単語を編集" onClose={onClose}><Input value={value} onChange={e => setValue(e.target.value)} className="mb-3 h-11 border-white/10 bg-black/40" /><Textarea value={meaning} onChange={e => setMeaning(e.target.value)} rows={3} className="resize-none border-white/10 bg-black/40" /><Button onClick={() => onSave(value, meaning)} className="mt-4 h-11 w-full rounded-xl font-bold">更新する</Button></Overlay>; }
 function ConfirmDelete({ book, onClose, onConfirm }: { book: WordBook; onClose: () => void; onConfirm: () => void }) { return <Overlay title="単語帳を削除しますか？" onClose={onClose}><p className="text-sm text-white/55">「{book.name}」と中の単語が削除されます。この操作は元に戻せません。</p><div className="mt-5 flex gap-2"><Button variant="secondary" onClick={onClose} className="h-11 flex-1 rounded-xl">キャンセル</Button><Button onClick={onConfirm} className="h-11 flex-1 rounded-xl bg-[#ff5c5c] font-bold hover:bg-[#ff4747]">削除する</Button></div></Overlay>; }
