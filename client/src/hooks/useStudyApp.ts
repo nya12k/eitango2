@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BOOK_COLORS, createId, loadAppData, newWord, saveAppData, shuffleWords,
+  BOOK_COLORS, createId, loadAppData, loadAppDataAsync, newWord, saveAppData, shuffleWords,
   type Profile, type StudyAppData, type StudyWord, type WordBook,
 } from "@/lib/study";
 
@@ -10,6 +10,7 @@ export function useStudyApp() {
   const initialData = useRef<StudyAppData | null>(null);
   if (!initialData.current) initialData.current = loadAppData();
   const [data, setData] = useState<StudyAppData>(() => initialData.current!);
+  const [storageHydrated, setStorageHydrated] = useState(false);
   const [activeBookId, setActiveBookId] = useState(() => initialData.current!.books[0]?.id ?? "");
   const [mode, setMode] = useState<StudyMode>("all");
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -24,7 +25,16 @@ export function useStudyApp() {
   const currentIndex = Math.max(0, deck.findIndex(word => word.id === currentId));
   const current = deck[currentIndex] ?? deck[0] ?? null;
 
-  useEffect(() => { saveAppData(data); }, [data]);
+  useEffect(() => {
+    let active = true;
+    loadAppDataAsync().then(stored => {
+      if (!active) return;
+      if (stored) setData(stored);
+      setStorageHydrated(true);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => { if (storageHydrated) saveAppData(data); }, [data, storageHydrated]);
   useEffect(() => {
     if (book && !data.books.some(item => item.id === activeBookId)) setActiveBookId(book.id);
   }, [activeBookId, book, data.books]);

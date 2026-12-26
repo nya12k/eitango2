@@ -43,12 +43,28 @@ export interface StudyAppData {
 }
 
 export const APP_STORAGE_KEY = "eitango.study-app.v3";
+export const PROFILE_STORAGE_KEY = "eitango.study-profile.v1";
 const PREVIOUS_APP_STORAGE_KEY = "eitango.study-app.v2";
 export const LEGACY_STORAGE_KEY = "eitango.words.v1";
 export const BOOK_COLORS = ["#C6FF3D", "#79D9FF", "#B99CFF", "#FF9B71", "#FF79B7"];
+const INDEXED_DB_NAME = "eitango.study-db";
+const INDEXED_DB_STORE = "app";
 
 function storage(): Storage | null {
   try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; }
+}
+
+function profileFromStorage(): Profile | null {
+  try {
+    const raw = storage()?.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const profile = JSON.parse(raw) as Profile;
+    return typeof profile?.name === "string" && typeof profile?.goal === "string" ? profile : null;
+  } catch { return null; }
+}
+
+function indexedDatabase(): IDBFactory | null {
+  try { return typeof indexedDB !== "undefined" ? indexedDB : null; } catch { return null; }
 }
 
 function toStudyWord(word: { id?: string; word: string; meaning: string; createdAt?: number; status?: WordStatus; reviewCount?: number; lastReviewedAt?: number }, i = 0): StudyWord {
@@ -132,7 +148,7 @@ export function createDefaultData(): StudyAppData {
     : [["serendipity", "思いがけない幸運、偶然の出会い"], ["resilient", "回復力のある、粘り強い"], ["ephemeral", "つかの間の、はかない"], ["meticulous", "細心の注意を払う、几帳面な"], ["eloquent", "雄弁な、表現豊かな"], ["ubiquitous", "遍在する、どこにでもある"]];
   return {
     version: 3,
-    profile: null,
+    profile: profileFromStorage(),
     books: [makeBook("マイ単語帳", customPairs, "custom", 0), ...makeEikenBooks()],
     stats: { totalStudySeconds: 0, totalReviewed: 0, sessions: 0 },
   };
@@ -173,6 +189,41 @@ function migratePreviousData(parsed: Partial<StudyAppData>): StudyAppData {
   };
 }
 
+export function loadAppDataAsync(): Promise<StudyAppData | null> {
+  const factory = indexedDatabase();
+  if (!factory) return Promise.resolve(null);
+  return new Promise(resolve => {
+    try {
+      const request = factory.open(INDEXED_DB_NAME, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(INDEXED_DB_STORE);
+      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        try {
+          const get = request.result.transaction(INDEXED_DB_STORE, "readonly").objectStore(INDEXED_DB_STORE).get("current");
+          get.onerror = () => resolve(null);
+          get.onsuccess = () => {
+            const value = get.result as StudyAppData | undefined;
+            resolve(value?.version === 3 && Array.isArray(value.books) ? value : null);
+          };
+        } catch { resolve(null); }
+      };
+    } catch { resolve(null); }
+  });
+}
+
+function saveToIndexedDb(data: StudyAppData): void {
+  const factory = indexedDatabase();
+  if (!factory) return;
+  try {
+    const request = factory.open(INDEXED_DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(INDEXED_DB_STORE);
+    request.onsuccess = () => {
+      try { request.result.transaction(INDEXED_DB_STORE, "readwrite").objectStore(INDEXED_DB_STORE).put(data, "current"); }
+      catch { /* IndexedDB may be disabled or full */ }
+    };
+  } catch { /* IndexedDB may be disabled */ }
+}
+
 export function loadAppData(): StudyAppData {
   const currentRaw = storage()?.getItem(APP_STORAGE_KEY);
   const previousRaw = storage()?.getItem(PREVIOUS_APP_STORAGE_KEY);
@@ -195,7 +246,19 @@ export function loadAppData(): StudyAppData {
 }
 
 export function saveAppData(data: StudyAppData): void {
-  try { storage()?.setItem(APP_STORAGE_KEY, JSON.stringify(compactData(data))); } catch { /* private mode/full storage */ }
+  const compact = JSON.stringify(compactData(data));
+  const target = storage();
+  try {
+    target?.setItem(APP_STORAGE_KEY, compact);
+  } catch {
+    // Safari can reject replacing a large old value until the old key is removed.
+    try { target?.removeItem(APP_STORAGE_KEY); target?.setItem(APP_STORAGE_KEY, compact); } catch { /* use IndexedDB below */ }
+  }
+  try {
+    if (data.profile) target?.setItem(PROFILE_STORAGE_KEY, JSON.stringify(data.profile));
+    else target?.removeItem(PROFILE_STORAGE_KEY);
+  } catch { /* use IndexedDB below */ }
+  saveToIndexedDb(data);
 }
 
 export function newWord(word: string, meaning: string): StudyWord | null {
